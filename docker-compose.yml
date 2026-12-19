@@ -1,0 +1,12 @@
+services:
+  aria-ollama:
+    image: ollama/ollama:latest
+    container_name: aria-ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_models:/root/.ollama
+    restart: unless-stopped
+
+volumes:
+  ollama_models:
