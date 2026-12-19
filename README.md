@@ -98,8 +98,8 @@ Check every model live with one command: `scripts\check_models.bat`
 
 ```powershell
 # 1. Get the code
-git clone https://github.com/SettyBhavithav/ARIA-Adaptive-Reasoning-Intelligent-Assistant-.git
-cd ARIA-Adaptive-Reasoning-Intelligent-Assistant-
+git clone https://github.com/SettyBhavithav/ARIA-Adaptive-Reasoning-Intelligent-Assistant.git
+cd ARIA-Adaptive-Reasoning-Intelligent-Assistant
 
 # 2. Install
 pip install -e .
