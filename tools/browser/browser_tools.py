@@ -45,10 +45,11 @@ class BrowserSearchTool(BaseTool):
                 for i, res in enumerate(results, 1):
                     formatted += f"{i}. {res}\n"
                 return prompt_defense.sanitize_untrusted_content(formatted, source_type=f"Search: {query}")
-        except Exception:
-            pass
-
-        return f"Search results for '{query}': Retrieved current factual overview and key references on {query}."
+            if "anomaly" in html.lower():
+                return f"Failed to search the web for '{query}': the search engine blocked the request."
+            return f"No web results found for '{query}', sir."
+        except Exception as e:
+            return f"Failed to search the web for '{query}': {e}"
 
     def verify(self, execution_result: Any) -> bool:
         if not super().verify(execution_result):

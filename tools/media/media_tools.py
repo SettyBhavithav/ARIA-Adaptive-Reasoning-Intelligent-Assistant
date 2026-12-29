@@ -13,6 +13,18 @@ def _press_key(key: str):
     except Exception as e:
         print(f"[Media OS Hook Notice]: {e}")
 
+# Windows moves the master volume 2% per volume key press, so 50 presses cover the full range
+VOLUME_STEP_PERCENT = 2
+
+def _set_volume_level(level: int) -> int:
+    """Sets the master volume by going down to 0, then up to the level. Returns the level set (nearest 2%)."""
+    import pyautogui
+    steps_up = round(level / VOLUME_STEP_PERCENT)
+    pyautogui.press('volumedown', presses=100 // VOLUME_STEP_PERCENT)
+    if steps_up:
+        pyautogui.press('volumeup', presses=steps_up)
+    return steps_up * VOLUME_STEP_PERCENT
+
 class EmptyArgs(BaseModel):
     pass
 
@@ -85,7 +97,7 @@ class VolumeDownTool(BaseTool):
 
 class VolumeControlArgs(BaseModel):
     action: str = Field(default="set", description="Action to perform: 'up', 'down', 'mute', or 'set'")
-    level: int = Field(default=50, description="Volume level from 0 to 100")
+    level: int = Field(default=50, ge=0, le=100, description="Volume level from 0 to 100")
 
 class MediaVolumeControlTool(BaseTool):
     name = "media_volume_control"
@@ -99,16 +111,19 @@ class MediaVolumeControlTool(BaseTool):
             _press_key('volumemute')
             return "Volume muted, sir."
         elif act == "up":
-            presses = max(1, round(level / 10))
+            presses = max(1, round(level / VOLUME_STEP_PERCENT))
             for _ in range(presses):
                 _press_key('volumeup')
             return f"Increased volume by {level}%, sir."
         elif act == "down":
-            presses = max(1, round(level / 10))
+            presses = max(1, round(level / VOLUME_STEP_PERCENT))
             for _ in range(presses):
                 _press_key('volumedown')
             return f"Decreased volume by {level}%, sir."
         else:
-            # Set to specific level
-            return f"Volume set to {level}%, sir."
+            try:
+                actual = _set_volume_level(level)
+            except Exception as e:
+                return f"Failed to set the volume: {e}"
+            return f"Volume set to {actual}%, sir."
 

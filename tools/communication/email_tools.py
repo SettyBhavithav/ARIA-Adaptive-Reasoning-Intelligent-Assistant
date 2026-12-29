@@ -2,10 +2,12 @@
 ARIA V2 - Gmail Tools
 """
 import base64
+import html
 from typing import Optional, Any
 from email.message import EmailMessage
 from pydantic import BaseModel, Field
 from core.schemas import RiskLevel
+from security.prompt_injection import prompt_defense
 from tools.base_tool import BaseTool
 from tools.productivity.calendar_tools import GoogleAuthHelper
 
@@ -30,7 +32,21 @@ class ListEmailsTool(BaseTool):
             messages = res.get('messages', [])
             if not messages:
                 return f"No emails found matching query '{query}', sir."
-            return f"Retrieved {len(messages)} emails matching '{query}', sir."
+
+            lines = []
+            for i, m in enumerate(messages, 1):
+                msg = service.users().messages().get(
+                    userId='me', id=m['id'], format='metadata',
+                    metadataHeaders=['From', 'Subject', 'Date']
+                ).execute()
+                headers = {h['name'].lower(): h['value'] for h in msg.get('payload', {}).get('headers', [])}
+                lines.append(
+                    f"{i}. {headers.get('subject') or '(no subject)'}\n"
+                    f"   From: {headers.get('from', 'unknown')} | {headers.get('date', '')}\n"
+                    f"   {html.unescape(msg.get('snippet', ''))}"
+                )
+            emails = prompt_defense.sanitize_untrusted_content("\n".join(lines), source_type="Gmail")
+            return f"Retrieved {len(messages)} emails matching '{query}', sir.\n{emails}"
         except Exception as e:
             return f"Failed to list emails: {e}"
 

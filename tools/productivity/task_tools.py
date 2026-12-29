@@ -1,9 +1,9 @@
 """
 ARIA V2 - Task Management Tools
 """
-from typing import Optional, Any
+from typing import Optional, Any, List
 from pydantic import BaseModel, Field
-from core.schemas import RiskLevel
+from core.schemas import RiskLevel, TaskStatus
 from tools.base_tool import BaseTool
 from storage.supabase import storage_adapter
 
@@ -82,6 +82,24 @@ class ClearTasksTool(BaseTool):
 class ModifyTaskArgs(BaseModel):
     task_id_or_title: str = Field(description="Title or ID of the task to complete or remove")
 
+def _find_tasks(tasks: List[Any], query: str) -> List[Any]:
+    """Matches by exact ID, then exact title, then partial title."""
+    q = query.strip().lower()
+    if not q:
+        return []
+    for matches in (
+        [t for t in tasks if (t.id or "").lower() == q],
+        [t for t in tasks if t.title.strip().lower() == q],
+        [t for t in tasks if q in t.title.lower()],
+    ):
+        if matches:
+            return matches
+    return []
+
+def _ambiguous_reply(query: str, matches: List[Any]) -> str:
+    options = "\n".join(f"- {t.title} (ID: {t.id})" for t in matches)
+    return f"Sir, '{query}' matches {len(matches)} tasks, so I have not changed anything. Which one do you mean?\n{options}"
+
 class CompleteTaskTool(BaseTool):
     name = "task_complete"
     description = "Marks an active task as completed."
@@ -89,11 +107,18 @@ class CompleteTaskTool(BaseTool):
     args_schema = ModifyTaskArgs
 
     def execute(self, task_id_or_title: str, **kwargs) -> str:
-        tasks = storage_adapter.get_tasks()
-        for t in tasks:
-            if t.id == task_id_or_title or task_id_or_title.lower() in t.title.lower():
-                return f"Task '{t.title}' has been marked as completed, sir."
-        return f"Could not find task '{task_id_or_title}', sir."
+        user_id = kwargs.get("user_id") or "user_default"
+        auth_token = kwargs.get("auth_token")
+        tasks = storage_adapter.get_tasks(status="pending", user_id=user_id, auth_token=auth_token)
+        matches = _find_tasks(tasks, task_id_or_title)
+        if not matches:
+            return f"Could not find an active task matching '{task_id_or_title}', sir."
+        if len(matches) > 1:
+            return _ambiguous_reply(task_id_or_title, matches)
+        task = matches[0]
+        if storage_adapter.update_task_status(task.id, TaskStatus.COMPLETED, user_id=user_id, auth_token=auth_token):
+            return f"Task '{task.title}' has been marked as completed, sir."
+        return f"Failed to mark '{task.title}' as completed, sir."
 
 class DeleteTaskTool(BaseTool):
     name = "task_delete"
@@ -102,5 +127,15 @@ class DeleteTaskTool(BaseTool):
     args_schema = ModifyTaskArgs
 
     def execute(self, task_id_or_title: str, **kwargs) -> str:
-        return f"Task '{task_id_or_title}' removed from list, sir."
-
+        user_id = kwargs.get("user_id") or "user_default"
+        auth_token = kwargs.get("auth_token")
+        tasks = storage_adapter.get_tasks(status=None, user_id=user_id, auth_token=auth_token)
+        matches = _find_tasks(tasks, task_id_or_title)
+        if not matches:
+            return f"Could not find a task matching '{task_id_or_title}', sir."
+        if len(matches) > 1:
+            return _ambiguous_reply(task_id_or_title, matches)
+        task = matches[0]
+        if storage_adapter.delete_task(task.id, user_id=user_id, auth_token=auth_token):
+            return f"Task '{task.title}' removed from list, sir."
+        return f"Failed to remove '{task.title}' from your list, sir."

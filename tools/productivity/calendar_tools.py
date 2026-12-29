@@ -11,7 +11,11 @@ from tools.base_tool import BaseTool
 
 
 class GoogleAuthHelper:
-    SCOPES = ['https://www.googleapis.com/auth/calendar', 'https://www.googleapis.com/auth/gmail.send']
+    SCOPES = [
+        'https://www.googleapis.com/auth/calendar',
+        'https://www.googleapis.com/auth/gmail.send',
+        'https://www.googleapis.com/auth/gmail.readonly'
+    ]
 
     @classmethod
     def get_credentials(cls):
@@ -25,6 +29,10 @@ class GoogleAuthHelper:
                     creds = pickle.load(token)
                 except Exception:
                     creds = None
+
+        # A token saved before a scope was added cannot use it, so sign in again to grant it
+        if creds and not creds.has_scopes(cls.SCOPES) and os.path.exists('credentials.json'):
+            creds = None
 
         if not creds or not creds.valid:
             if creds and creds.expired and creds.refresh_token:

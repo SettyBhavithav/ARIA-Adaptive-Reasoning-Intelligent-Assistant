@@ -656,6 +656,67 @@ class StorageAdapter:
         except Exception:
             return False
 
+    def update_task_status(self, task_id: str, status: TaskStatus, user_id: Optional[str] = None, auth_token: Optional[str] = None) -> bool:
+        """Changes one task's status. Returns True only if a stored task was actually updated."""
+        target_user = to_uuid(user_id)
+        status_value = TaskStatus(status).value
+        completed_at = datetime.now(timezone.utc).isoformat() if status_value == TaskStatus.COMPLETED.value else None
+
+        use_cloud = self._should_use_supabase_for_user_op(auth_token)
+        if use_cloud:
+            try:
+                headers = self._get_headers(auth_token, prefer="return=representation")
+                params = {"id": f"eq.{task_id}", "user_id": f"eq.{target_user}"}
+                payload = {"status": status_value, "completed_at": completed_at}
+                with httpx.Client(verify=certifi.where(), timeout=5.0) as client:
+                    res = client.patch(f"{self.supabase_url}/rest/v1/tasks", headers=headers, params=params, json=payload)
+                if res.status_code != 200 or not res.json():
+                    print(f"[Supabase Task Update Error ({res.status_code})]: {res.text}")
+                    return False
+            except Exception as e:
+                print(f"[Supabase Task Update Exception]: {e}")
+                return False
+
+        try:
+            with sqlite3.connect(self.local_db_path) as conn:
+                cursor = conn.execute(
+                    "UPDATE local_tasks SET status = ?, completed_at = ?, synced = ? WHERE id = ? AND user_id = ?",
+                    (status_value, completed_at, 1 if use_cloud else 0, task_id, target_user)
+                )
+                changed = cursor.rowcount > 0
+        except Exception as e:
+            print(f"[Local Task Update Exception]: {e}")
+            changed = False
+        # In cloud mode the cloud row is the source of truth; the local row is only a cache
+        return use_cloud or changed
+
+    def delete_task(self, task_id: str, user_id: Optional[str] = None, auth_token: Optional[str] = None) -> bool:
+        """Deletes one task. Returns True only if a stored task was actually removed."""
+        target_user = to_uuid(user_id)
+
+        use_cloud = self._should_use_supabase_for_user_op(auth_token)
+        if use_cloud:
+            try:
+                headers = self._get_headers(auth_token, prefer="return=representation")
+                params = {"id": f"eq.{task_id}", "user_id": f"eq.{target_user}"}
+                with httpx.Client(verify=certifi.where(), timeout=5.0) as client:
+                    res = client.delete(f"{self.supabase_url}/rest/v1/tasks", headers=headers, params=params)
+                if res.status_code != 200 or not res.json():
+                    print(f"[Supabase Task Delete Error ({res.status_code})]: {res.text}")
+                    return False
+            except Exception as e:
+                print(f"[Supabase Task Delete Exception]: {e}")
+                return False
+
+        try:
+            with sqlite3.connect(self.local_db_path) as conn:
+                cursor = conn.execute("DELETE FROM local_tasks WHERE id = ? AND user_id = ?", (task_id, target_user))
+                changed = cursor.rowcount > 0
+        except Exception as e:
+            print(f"[Local Task Delete Exception]: {e}")
+            changed = False
+        return use_cloud or changed
+
     # --- Audit Logging (Supabase Primary with Local SQLite Fallback) ---
     def log_audit(self, entry: AuditEntry, auth_token: Optional[str] = None):
         entry_id = entry.id or str(uuid.uuid4())

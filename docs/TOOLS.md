@@ -1,60 +1,85 @@
-# ARIA V2 — Comprehensive Tool Suite Specification
+# ARIA V2 — Tool Reference
+
+ARIA has **30 tools** in **10 families**. They are registered in `tools/__init__.py`.
 
 ## 1. Tool Execution Engine
-All tools in ARIA V2 inherit from `BaseTool` (`tools/base_tool.py`) and are registered in `ToolRegistry` (`tools/registry.py`).
-- **Pydantic Validation:** Strict typed schemas for all input arguments.
-- **Timeout Isolation:** Tool execution runs in a thread pool with configurable timeout (default 30 seconds), preventing hangs.
-- **Policy Enforcement:** Pre-execution check against `policy_engine` (Levels 0–4).
-- **Deterministic Auditing:** All executions log arguments, return status, and duration to the audit trail.
+All tools inherit from `BaseTool` (`tools/base_tool.py`) and run through `ToolRegistry` (`tools/registry.py`).
+- **Pydantic validation:** typed schemas for all input arguments.
+- **Timeout:** each tool runs in a thread pool with a 20-second default limit and one retry.
+- **Policy check:** every call goes through `policy_engine` (Levels 0–4) first.
+- **Confirmation:** Level 3 and Level 4 tools need your confirmation, unless it is turned off in `.env`.
+- **Audit log:** each call records its arguments, status and result.
 
 ---
 
 ## 2. Tool Inventory
 
-### System & OS (`tools/system/`)
+### 1. System (`tools/system/`)
 | Tool Name | Risk Level | Description |
 |---|---|---|
-| `system_get_stats` | Level 0 | Retrieves CPU load, RAM usage, disk space, and battery status. |
-| `system_lock` | Level 4 | Locks the Windows workstation (`rundll32 user32.dll,LockWorkStation`). |
-| `system_shutdown` | Level 4 | Shuts down the machine with 60-second abort window. Requires confirmation. |
-| `system_list_windows` | Level 1 | Enumerates active top-level application windows. |
-| `system_focus_window` | Level 1 | Brings specified application window to the foreground. |
+| `system_get_stats` | Level 1 | Fetches real-time CPU, RAM, Battery, and Disk usage from the operating system. |
+| `system_lock_workstation` | Level 4 | Locks the Windows desktop session. |
+| `system_shutdown` | Level 4 | Initiates a safe shutdown of the computer. |
+| `system_minimize_all` | Level 2 | Minimizes all windows to reveal the desktop. |
 
-### Media & Audio (`tools/media/`)
+### 2. Media (`tools/media/`)
 | Tool Name | Risk Level | Description |
 |---|---|---|
-| `media_toggle_play_pause`| Level 1 | Sends hardware play/pause media key event to Windows. |
-| `media_volume_control` | Level 1 | Adjusts Windows master volume (mute, unmute, set level). |
-| `media_spotify_control` | Level 1 | Controls Spotify desktop client track skipping and playback. |
+| `media_toggle_play_pause` | Level 2 | Plays, pauses, or resumes active media playback. |
+| `media_next_track` | Level 2 | Skips to the next track on Spotify or active media player. |
+| `media_previous_track` | Level 2 | Plays the previous track on Spotify or active media player. |
+| `media_mute_volume` | Level 2 | Mutes or unmutes the Windows audio system. |
+| `media_volume_up` | Level 2 | Increases system volume. |
+| `media_volume_down` | Level 2 | Decreases system volume. |
+| `media_volume_control` | Level 2 | Controls or adjusts the system audio volume level. |
 
-### Communication & Productivity (`tools/communication/`, `tools/productivity/`)
+### 3. Tasks (`tools/productivity/`)
 | Tool Name | Risk Level | Description |
 |---|---|---|
-| `communication_gmail_list`| Level 2 | Lists recent emails or searches unread threads. |
-| `communication_gmail_send`| Level 3 | Drafts or dispatches Gmail messages. Requires confirmation. |
-| `communication_whatsapp_send`| Level 3 | Automates WhatsApp message dispatch via desktop protocol. |
-| `productivity_calendar_list`| Level 1 | Queries upcoming Google Calendar appointments. |
-| `productivity_calendar_create`| Level 2 | Schedules appointments on Google Calendar. |
-| `task_add` | Level 2 | Adds an action item to persistent storage. |
-| `task_list` | Level 1 | Enumerates active to-do items. |
-| `task_complete` | Level 2 | Marks a task as finished. |
+| `task_add` | Level 2 | Adds a new goal or reminder to your persistent to-do list. |
+| `task_list` | Level 1 | Lists all currently pending tasks and to-dos. |
+| `task_clear` | Level 3 | Clears all tasks from your list. |
+| `task_complete` | Level 2 | Marks an active task as completed. |
+| `task_delete` | Level 3 | Removes a specific task from your to-do list. |
 
-### Web & Research (`tools/browser/`, `tools/youtube/`)
+### 4. Calendar (`tools/productivity/`)
 | Tool Name | Risk Level | Description |
 |---|---|---|
-| `browser_search` | Level 1 | Executes DuckDuckGo web search returning top results. |
-| `browser_navigate` | Level 1 | Opens URL in Playwright Chromium and captures text/DOM. |
-| `browser_scrape_and_analyze`| Level 2 | Scrapes target URL and synthesizes findings against user goal. |
-| `youtube_play` | Level 1 | Searches and launches target YouTube video in browser. |
-| `youtube_summarize_transcript`| Level 1 | Fetches official video subtitles and generates bullet summary. |
+| `productivity_calendar_list` | Level 1 | Fetches your upcoming appointments and events from Google Calendar. |
+| `productivity_calendar_create` | Level 3 | Creates a new event or appointment on your Google Calendar. |
 
-### Vision & Multimodal (`tools/vision/`)
+### 5. Gmail (`tools/communication/`)
 | Tool Name | Risk Level | Description |
 |---|---|---|
-| `vision_analyze_screen` | Level 1 | Captures current desktop screen and analyzes via vision LLM. |
-| `multimodal_phi4_inspect`| Level 1 | Performs simultaneous audio and visual scene perception. |
+| `communication_gmail_list` | Level 1 | Searches and lists recent emails from your Gmail inbox. |
+| `communication_gmail_send` | Level 3 | Drafts or sends a formal email via Gmail API with user confirmation. |
 
-### File Exploration (`tools/files/`)
+### 6. WhatsApp (`tools/communication/`)
 | Tool Name | Risk Level | Description |
 |---|---|---|
-| `files_list_directory` | Level 1 | Enumerates files in Desktop, Documents, or Downloads with path-traversal guards. |
+| `whatsapp_send_file` | Level 3 | Dispatches a local file to a contact via WhatsApp Desktop. |
+
+### 7. Browser (`tools/browser/`)
+| Tool Name | Risk Level | Description |
+|---|---|---|
+| `browser_search` | Level 1 | Searches the live web for factual information, current events, or documentation. |
+| `browser_navigate` | Level 2 | Navigates headless browser to a URL and inspects the webpage content. |
+| `browser_scrape` | Level 2 | Navigates headless Chromium to a URL, extracts visible text, and summarizes it safely. |
+
+### 8. Vision (`tools/vision/`)
+| Tool Name | Risk Level | Description |
+|---|---|---|
+| `vision_analyze_screen` | Level 1 | Captures the user's desktop screen and performs visual reasoning or error diagnosis. |
+| `multimodal_audio_vision` | Level 1 | Captures a screenshot and 5 seconds of ambient audio, sending both to a multimodal model (Nemotron Nano Omni). |
+
+### 9. YouTube (`tools/youtube/`)
+| Tool Name | Risk Level | Description |
+|---|---|---|
+| `youtube_play_video` | Level 2 | Searches and plays a video on YouTube in your default browser. |
+| `youtube_summarize_transcript` | Level 1 | Downloads English subtitle transcripts for a YouTube video and creates a bullet-point summary. |
+
+### 10. Files (`tools/files/`)
+| Tool Name | Risk Level | Description |
+|---|---|---|
+| `files_list_recent` | Level 1 | Searches for recent files in your Downloads, Desktop, or Documents folders. |
+| `files_list_directory` | Level 1 | Safely lists files and folders inside an approved local directory. |
