@@ -3,7 +3,7 @@ ARIA V2 - System Diagnostic & Control Tools
 """
 import os
 import psutil
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from core.schemas import RiskLevel
 from tools.base_tool import BaseTool
 
@@ -54,6 +54,62 @@ class ShutdownTool(BaseTool):
     def execute(self, **kwargs) -> str:
         os.system("shutdown /s /t 10")
         return "Initiating system shutdown in 10 seconds, sir."
+
+# Approved apps only: spoken name -> what Windows is asked to start.
+# To add an app, add a line here. Command prompts are left out on purpose.
+APPROVED_APPS = {
+    "chrome": "chrome.exe",
+    "edge": "msedge.exe",
+    "firefox": "firefox.exe",
+    "vs code": "vscode:",
+    "notepad": "notepad.exe",
+    "calculator": "calc.exe",
+    "paint": "mspaint.exe",
+    "file explorer": "explorer.exe",
+    "word": "winword.exe",
+    "excel": "excel.exe",
+    "powerpoint": "powerpnt.exe",
+    "spotify": "spotify:",
+    "whatsapp": "whatsapp:",
+    "discord": "discord:",
+    "settings": "ms-settings:",
+}
+
+APP_ALIASES = {
+    "google chrome": "chrome",
+    "microsoft edge": "edge",
+    "mozilla firefox": "firefox",
+    "vscode": "vs code",
+    "visual studio code": "vs code",
+    "calc": "calculator",
+    "explorer": "file explorer",
+    "files": "file explorer",
+    "microsoft word": "word",
+    "microsoft excel": "excel",
+    "microsoft powerpoint": "powerpoint",
+    "windows settings": "settings",
+}
+
+class OpenAppArgs(BaseModel):
+    app_name: str = Field(description=f"App to open. One of: {', '.join(APPROVED_APPS)}")
+
+class OpenAppTool(BaseTool):
+    name = "system_open_app"
+    description = f"Opens an approved Windows app on the user's screen: {', '.join(APPROVED_APPS)}."
+    risk_level = RiskLevel.LEVEL_2
+    args_schema = OpenAppArgs
+
+    def execute(self, app_name: str, **kwargs) -> str:
+        name = " ".join(app_name.lower().split()).removesuffix(".exe").removesuffix(" app")
+        name = APP_ALIASES.get(name, name)
+        target = APPROVED_APPS.get(name)
+        if not target:
+            raise ValueError(f"'{app_name}' is not on the approved app list. Available: {', '.join(APPROVED_APPS)}")
+        try:
+            os.startfile(target)  # Windows only; never passes user text to a shell
+        except (OSError, AttributeError) as e:
+            raise RuntimeError(f"could not open {name}; it may not be installed ({e})") from e
+        return f"Opening {name}, sir."
 
 class MinimizeWindowsTool(BaseTool):
     name = "system_minimize_all"

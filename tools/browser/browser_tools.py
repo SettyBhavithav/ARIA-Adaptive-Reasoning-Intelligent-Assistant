@@ -2,7 +2,10 @@
 ARIA V2 - Headless Browser Automation Tools
 Powered by Playwright Chromium with DOM JS extraction and prompt-injection defense.
 """
+import re
 import time
+import webbrowser
+from urllib.parse import urlsplit
 from typing import List, Dict, Any, Optional
 from pydantic import BaseModel, Field
 from core.schemas import RiskLevel
@@ -91,6 +94,38 @@ class BrowserNavigateTool(BaseTool):
         if not super().verify(execution_result):
             return False
         return not str(execution_result).startswith("Failed")
+
+class BrowserOpenArgs(BaseModel):
+    url: str = Field(description="Website address to open, e.g. 'amazon.com' or 'https://github.com/login'")
+
+class BrowserOpenTool(BaseTool):
+    name = "browser_open"
+    description = (
+        "Opens a website on the user's screen in their default browser. "
+        "Use this when the user asks to open, visit, or go to a website. It does not read the page."
+    )
+    risk_level = RiskLevel.LEVEL_2
+    args_schema = BrowserOpenArgs
+
+    def execute(self, url: str, **kwargs) -> str:
+        address = url.strip()
+        if not re.match(r"^[a-z][a-z0-9+.-]*://", address, re.IGNORECASE):
+            address = f"https://{address}"
+        try:
+            parts = urlsplit(address)
+            host = parts.hostname or ""
+            parts.port  # raises ValueError for text such as 'javascript:...'
+        except ValueError:
+            host = ""
+        # Only real web addresses: no local files, scripts, or addresses with a hidden login part
+        if (
+            not host or parts.scheme.lower() not in ("http", "https")
+            or "." not in host or "@" in parts.netloc or re.search(r"[\s\\]", address)
+        ):
+            raise ValueError(f"'{url}' is not a full website address, such as amazon.com")
+        if not webbrowser.open(address):
+            raise RuntimeError(f"no browser is available to open {address}")
+        return f"Opened {address} in your browser, sir."
 
 class ScrapeWebArgs(BaseModel):
     url: str = Field(description="The complete URL of the website to scrape")

@@ -1,6 +1,6 @@
 # ARIA V2 — Tool Reference
 
-ARIA has **30 tools** in **10 families**. They are registered in `tools/__init__.py`.
+ARIA has **32 tools** in **10 families**. They are registered in `tools/__init__.py`.
 
 ## 1. Tool Execution Engine
 All tools inherit from `BaseTool` (`tools/base_tool.py`) and run through `ToolRegistry` (`tools/registry.py`).
@@ -21,6 +21,7 @@ All tools inherit from `BaseTool` (`tools/base_tool.py`) and run through `ToolRe
 | `system_lock_workstation` | Level 4 | Locks the Windows desktop session. |
 | `system_shutdown` | Level 4 | Initiates a safe shutdown of the computer. |
 | `system_minimize_all` | Level 2 | Minimizes all windows to reveal the desktop. |
+| `system_open_app` | Level 2 | Opens an approved Windows app on the user's screen: chrome, edge, firefox, vs code, notepad, calculator, paint, file explorer, word, excel, powerpoint, spotify, whatsapp, discord, settings. |
 
 ### 2. Media (`tools/media/`)
 | Tool Name | Risk Level | Description |
@@ -65,6 +66,7 @@ All tools inherit from `BaseTool` (`tools/base_tool.py`) and run through `ToolRe
 | `browser_search` | Level 1 | Searches the live web for factual information, current events, or documentation. |
 | `browser_navigate` | Level 2 | Navigates headless browser to a URL and inspects the webpage content. |
 | `browser_scrape` | Level 2 | Navigates headless Chromium to a URL, extracts visible text, and summarizes it safely. |
+| `browser_open` | Level 2 | Opens a website on the user's screen in their default browser. Use this when the user asks to open, visit, or go to a website. It does not read the page. |
 
 ### 8. Vision (`tools/vision/`)
 | Tool Name | Risk Level | Description |
